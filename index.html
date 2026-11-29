@@ -102,6 +102,8 @@ input[type="time"] {
 .cell.l2 { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); }
 .cell.l3 { background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
 .cell.l4 { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+.cell.out { color: var(--muted); }
+.cell.l4.out { color: var(--accent-ink); }
 .cell.today { border: 2px solid var(--ink); }
 .cell.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .pad { aspect-ratio: 1; }
@@ -131,7 +133,7 @@ input[type="time"] {
 <main>
   <header>
     <h1>Daily Habits</h1>
-    <p class="sub">Four habits. Check in each evening. Starts 1 Dec 2026.</p>
+    <p class="sub">Four habits. Check in each evening. Starts 30 Nov 2026.</p>
   </header>
 
   <div class="nudge" id="nudge" hidden></div>
@@ -200,6 +202,8 @@ input[type="time"] {
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var LS_KEY = "daily-habits-v1";
+  var START = "2026-11-30";
+  var START_IDX = 2026 * 12 + 11;
 
   var days = {};
   var store = null;
@@ -221,7 +225,7 @@ input[type="time"] {
   function complete(k) { return count(days[k]) === 4; }
 
   var sel = todayKey();
-  var view = (function () { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() }; })();
+  var view = (function () { var t = new Date(); var i = Math.max(t.getFullYear() * 12 + t.getMonth(), START_IDX); return { y: Math.floor(i / 12), m: i % 12 }; })();
 
   /* ---------- storage ---------- */
   function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; } }
@@ -305,8 +309,10 @@ input[type="time"] {
     var elapsed = 0, perfect = 0;
     var y = now.getFullYear(), m = now.getMonth();
     for (var i = 1; i <= now.getDate(); i++) {
+      var kk = y + "-" + pad(m + 1) + "-" + pad(i);
+      if (kk < START) continue;
       elapsed++;
-      if (complete(y + "-" + pad(m + 1) + "-" + pad(i))) perfect++;
+      if (complete(kk)) perfect++;
     }
     var el = $("sMonth");
     el.textContent = perfect;
@@ -334,21 +340,29 @@ input[type="time"] {
     var lead = (first.getDay() + 6) % 7; // Monday first
     var total = new Date(view.y, view.m + 1, 0).getDate();
     var t = todayKey();
-    for (var i = 0; i < lead; i++) { var p = document.createElement("div"); p.className = "pad"; grid.appendChild(p); }
-    for (var d = 1; d <= total; d++) {
-      var k = view.y + "-" + pad(view.m + 1) + "-" + pad(d);
+    function cell(date, out) {
+      var k = keyOf(date);
       var c = count(days[k]);
       var b = document.createElement("button");
-      b.className = "cell" + (c ? " l" + c : "") + (k === t ? " today" : "") + (k === sel ? " sel" : "");
-      b.textContent = d;
-      b.disabled = k > t;
-      b.setAttribute("aria-label", d + " " + MONTHS[view.m] + ": " + c + " of 4 done");
+      b.className = "cell" + (c ? " l" + c : "") + (k === t ? " today" : "") + (k === sel ? " sel" : "") + (out ? " out" : "");
+      b.textContent = date.getDate();
+      b.disabled = k > t || k < START;
+      b.setAttribute("aria-label", date.getDate() + " " + MONTHS[date.getMonth()] + ": " + c + " of 4 done");
       b.setAttribute("title", c + " of 4 done");
-      (function (key) { b.addEventListener("click", function () { sel = key; render(); }); })(k);
+      b.addEventListener("click", function () { sel = k; render(); });
       grid.appendChild(b);
     }
+    for (var i = 0; i < lead; i++) {
+      var dt = new Date(view.y, view.m, 1 - lead + i);
+      if (keyOf(dt) >= START) cell(dt, true);
+      else { var p = document.createElement("div"); p.className = "pad"; grid.appendChild(p); }
+    }
+    for (var d = 1; d <= total; d++) cell(new Date(view.y, view.m, d), false);
+    var idx = view.y * 12 + view.m;
     var nowM = new Date();
-    $("next").disabled = (view.y === nowM.getFullYear() && view.m === nowM.getMonth()) || (view.y > nowM.getFullYear());
+    var maxIdx = Math.max(nowM.getFullYear() * 12 + nowM.getMonth(), START_IDX);
+    $("next").disabled = idx >= maxIdx;
+    $("prev").disabled = idx <= START_IDX;
   }
 
   function renderMonthHabits() {
@@ -396,7 +410,7 @@ input[type="time"] {
     $("wakeTime").addEventListener("change", function (e) { setDay(sel, { wake: e.target.value || null }); });
     $("wakeClear").addEventListener("click", function () { $("wakeTime").value = ""; setDay(sel, { wake: null }); });
     $("backToday").addEventListener("click", function () {
-      sel = todayKey(); var t = new Date(); view = { y: t.getFullYear(), m: t.getMonth() }; render();
+      sel = todayKey(); var t = new Date(); var i = Math.max(t.getFullYear() * 12 + t.getMonth(), START_IDX); view = { y: Math.floor(i / 12), m: i % 12 }; render();
     });
     $("prev").addEventListener("click", function () {
       view = view.m === 0 ? { y: view.y - 1, m: 11 } : { y: view.y, m: view.m - 1 }; renderCal(); renderMonthHabits();
