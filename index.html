@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Habits</title>
+<style>
+/* Layout: one narrow column. Check-in card first, streak numbers next, month calendar last. */
+:root {
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --ink: #000000;
+  --muted: #555555;
+  --line: #BDBDBD;
+  --accent: #000000;
+  --accent-ink: #FFFFFF;
+  --warn: #000000;
+  --warn-soft: #EEEEEE;
+  --font: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font);
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 540px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-direction: column; gap: 4px; }
+.sub { color: var(--muted); font-size: 14px; margin: 0; }
+
+.nudge { border: 1px solid var(--ink); background: var(--warn-soft); color: var(--warn); border-radius: 4px; padding: 10px 14px; font-size: 14px; font-weight: 500; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.day-title { font-size: 17px; font-weight: 600; margin: 0; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--accent); font-size: 14px; font-weight: 500; }
+.link[hidden] { display: none; }
+
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  min-height: 52px; padding: 10px 12px; border-radius: 4px;
+  background: var(--bg); border: 1px solid var(--line);
+}
+button.row { transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease; }
+button.row:active { transform: scale(0.98); }
+.box {
+  flex: none; width: 26px; height: 26px; border-radius: 4px; border: 2px solid var(--line);
+  display: grid; place-items: center; transition: background-color 160ms ease, border-color 160ms ease;
+}
+.box svg { width: 15px; height: 15px; stroke: var(--accent-ink); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 200ms var(--ease-out); }
+.row .label { flex: 1; min-width: 0; font-weight: 500; }
+.row[aria-pressed="true"], .row.ok { border-color: var(--accent); }
+.row[aria-pressed="true"] .box, .row.ok .box { background: var(--accent); border-color: var(--accent); }
+.row[aria-pressed="true"] .box svg, .row.ok .box svg { stroke-dashoffset: 0; }
+
+.wake { cursor: default; flex-wrap: wrap; }
+.wake .right { display: flex; align-items: center; gap: 8px; }
+input[type="time"] {
+  font: inherit; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; min-height: 36px;
+}
+.pill { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; }
+.pill.ok { background: var(--accent); color: var(--accent-ink); }
+.pill.late { background: var(--warn-soft); color: var(--warn); }
+.clear { background: none; border: 0; color: var(--muted); font-size: 13px; padding: 6px 4px; }
+
+.done-line { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; }
+.done-line.all { color: var(--accent); font-weight: 600; }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat .n { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.stat .n small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.stat .t { font-size: 12px; color: var(--muted); }
+
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head .month { font-size: 17px; font-weight: 600; }
+.nav { display: flex; gap: 6px; }
+.nav button { width: 36px; height: 36px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 16px; transition: transform 160ms var(--ease-out); }
+.nav button:active { transform: scale(0.95); }
+.nav button:disabled { opacity: 0.35; cursor: default; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.dow { font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 2px; font-weight: 500; }
+.cell {
+  aspect-ratio: 1; border-radius: 4px; border: 1px solid var(--line); background: var(--bg);
+  font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; padding: 0;
+  transition: transform 160ms var(--ease-out), box-shadow 160ms ease;
+}
+.cell:active:not(:disabled) { transform: scale(0.94); }
+.cell:disabled { opacity: 0.4; cursor: default; }
+.cell.l1 { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.cell.l2 { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); }
+.cell.l3 { background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
+.cell.l4 { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+.cell.today { border: 2px solid var(--ink); }
+.cell.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.pad { aspect-ratio: 1; }
+.legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.legend i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+
+.month-habits { display: flex; flex-direction: column; gap: 10px; }
+.mh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14px; }
+.mh .c { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; width: 0; transition: width 240ms var(--ease-out); }
+
+.foot { color: var(--muted); font-size: 12px; margin: 0; }
+.foot.err { color: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
+@media (hover: hover) and (pointer: fine) {
+  button.row:hover { border-color: var(--accent); }
+  .cell:hover:not(:disabled) { border-color: var(--accent); }
+}
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <h1>Daily Habits</h1>
+    <p class="sub">Four habits. Check in each evening. Starts 1 Dec 2026.</p>
+  </header>
+
+  <div class="nudge" id="nudge" hidden></div>
+
+  <section class="card" aria-labelledby="dayTitle">
+    <div class="card-head">
+      <h2 id="dayTitle" class="day-title"></h2>
+      <button class="link" id="backToday" hidden>Back to today</button>
+    </div>
+    <div class="rows" id="rows">
+      <div class="row wake" id="wakeRow">
+        <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>
+        <label class="label" for="wakeTime">Woke before 8:00</label>
+        <span class="right">
+          <input type="time" id="wakeTime" step="60">
+          <span class="pill" id="wakePill">Not set</span>
+          <button class="clear" id="wakeClear" hidden aria-label="Clear wake time">Clear</button>
+        </span>
+      </div>
+    </div>
+    <p class="done-line" id="doneLine"></p>
+  </section>
+
+  <section class="stats" aria-label="Streaks">
+    <div class="stat"><span class="n" id="sStreak">0</span><span class="t">Day streak</span></div>
+    <div class="stat"><span class="n" id="sBest">0</span><span class="t">Best streak</span></div>
+    <div class="stat"><span class="n" id="sMonth">0<small> of 0</small></span><span class="t">Perfect days this month</span></div>
+  </section>
+
+  <section class="card" aria-label="Month calendar">
+    <div class="cal-head">
+      <span class="month" id="monthName"></span>
+      <div class="nav">
+        <button id="prev" aria-label="Previous month">&#8249;</button>
+        <button id="next" aria-label="Next month">&#8250;</button>
+      </div>
+    </div>
+    <div class="grid" id="dows"></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend" aria-hidden="true">
+      <span>0</span><i style="background:var(--bg)"></i>
+      <i style="background:color-mix(in srgb, var(--accent) 16%, var(--surface))"></i>
+      <i style="background:color-mix(in srgb, var(--accent) 32%, var(--surface))"></i>
+      <i style="background:color-mix(in srgb, var(--accent) 52%, var(--surface))"></i>
+      <i style="background:var(--accent)"></i><span>4 done</span>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Month by habit">
+    <h2>This month by habit</h2>
+    <div class="month-habits" id="mh"></div>
+  </section>
+
+  <p class="foot" id="status">Loading your days...</p>
+</main>
+
+<script>
+(function () {
+  var WAKE_LIMIT = "08:00";
+  var HABITS = [
+    { k: "journal", t: "Journaled before laptop" },
+    { k: "meditate", t: "Meditated 10 min before laptop" },
+    { k: "read", t: "Read 2 pages before bed" }
+  ];
+  var ALL = [{ k: "wake", t: "Woke before 8:00" }].concat(HABITS);
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var LS_KEY = "daily-habits-v1";
+
+  var days = {};
+  var store = null;
+  var chain = {};
+  var statusTimer = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function keyOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseKey(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function dayNum(k) { var p = k.split("-"); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+  function todayKey() { return keyOf(new Date()); }
+  function isDone(d, k) {
+    if (!d) return false;
+    if (k === "wake") return typeof d.wake === "string" && d.wake !== "" && d.wake < WAKE_LIMIT;
+    return d[k] === true;
+  }
+  function count(d) { var n = 0; ALL.forEach(function (h) { if (isDone(d, h.k)) n++; }); return n; }
+  function complete(k) { return count(days[k]) === 4; }
+
+  var sel = todayKey();
+  var view = (function () { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() }; })();
+
+  /* ---------- storage ---------- */
+  function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; } }
+  function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(days)); } catch (e) {} }
+  function setStatus(msg, err) { var s = $("status"); s.textContent = msg; s.className = "foot" + (err ? " err" : ""); }
+
+  function setDay(k, patch) {
+    var next = Object.assign({}, days[k] || {}, patch);
+    days[k] = next;
+    lsWrite();
+    render();
+    if (!store) return;
+    chain[k] = (chain[k] || Promise.resolve()).then(function () {
+      return store.doc(k).set(next);
+    }).then(function () {
+      setStatus("Saved to your account.");
+    }).catch(function () {
+      setStatus("Could not save to your account. This device keeps a copy.", true);
+    });
+  }
+
+  /* ---------- streaks ---------- */
+  function streaks() {
+    var keys = Object.keys(days).filter(complete).sort();
+    var best = 0, run = 0, prev = null;
+    keys.forEach(function (k) {
+      var n = dayNum(k);
+      run = (prev !== null && n === prev + 1) ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = n;
+    });
+    var t = todayKey();
+    var cur = 0;
+    var d = parseKey(t);
+    if (!complete(t)) d.setDate(d.getDate() - 1);
+    while (complete(keyOf(d))) { cur++; d.setDate(d.getDate() - 1); }
+    return { cur: cur, best: best };
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    renderDay(); renderStats(); renderCal(); renderMonthHabits(); renderNudge();
+  }
+
+  function renderDay() {
+    var t = todayKey();
+    var d = parseKey(sel);
+    var label = DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3);
+    $("dayTitle").textContent = (sel === t ? "Today, " : "") + label;
+    $("backToday").hidden = sel === t;
+    var data = days[sel] || {};
+
+    // wake row
+    var wake = typeof data.wake === "string" ? data.wake : "";
+    var inp = $("wakeTime");
+    if (document.activeElement !== inp) inp.value = wake;
+    var ok = isDone(data, "wake");
+    $("wakeRow").classList.toggle("ok", ok);
+    var pill = $("wakePill");
+    pill.className = "pill" + (wake ? (ok ? " ok" : " late") : "");
+    pill.textContent = wake ? (ok ? "Before 8:00" : "After 8:00") : "Not set";
+    $("wakeClear").hidden = !wake;
+
+    // toggles
+    HABITS.forEach(function (h) {
+      var b = $("h-" + h.k);
+      if (b) b.setAttribute("aria-pressed", data[h.k] === true ? "true" : "false");
+    });
+
+    var n = count(data);
+    var line = $("doneLine");
+    line.textContent = n === 4 ? "All 4 done" : n + " of 4 done";
+    line.className = "done-line" + (n === 4 ? " all" : "");
+  }
+
+  function renderStats() {
+    var s = streaks();
+    $("sStreak").textContent = s.cur;
+    $("sBest").textContent = s.best;
+    var now = new Date();
+    var elapsed = 0, perfect = 0;
+    var y = now.getFullYear(), m = now.getMonth();
+    for (var i = 1; i <= now.getDate(); i++) {
+      elapsed++;
+      if (complete(y + "-" + pad(m + 1) + "-" + pad(i))) perfect++;
+    }
+    var el = $("sMonth");
+    el.textContent = perfect;
+    var sm = document.createElement("small");
+    sm.textContent = " of " + elapsed;
+    el.appendChild(sm);
+  }
+
+  function renderNudge() {
+    var n = $("nudge");
+    var t = todayKey();
+    var y = parseKey(t); y.setDate(y.getDate() - 1);
+    var yk = keyOf(y);
+    var anyEver = Object.keys(days).some(function (k) { return k < t && count(days[k]) > 0; });
+    var show = anyEver && !complete(yk) && !complete(t);
+    n.hidden = !show;
+    if (show) n.textContent = "Yesterday had a miss. Finish all 4 today. Never miss twice.";
+  }
+
+  function renderCal() {
+    $("monthName").textContent = MONTHS[view.m] + " " + view.y;
+    var grid = $("grid");
+    grid.textContent = "";
+    var first = new Date(view.y, view.m, 1);
+    var lead = (first.getDay() + 6) % 7; // Monday first
+    var total = new Date(view.y, view.m + 1, 0).getDate();
+    var t = todayKey();
+    for (var i = 0; i < lead; i++) { var p = document.createElement("div"); p.className = "pad"; grid.appendChild(p); }
+    for (var d = 1; d <= total; d++) {
+      var k = view.y + "-" + pad(view.m + 1) + "-" + pad(d);
+      var c = count(days[k]);
+      var b = document.createElement("button");
+      b.className = "cell" + (c ? " l" + c : "") + (k === t ? " today" : "") + (k === sel ? " sel" : "");
+      b.textContent = d;
+      b.disabled = k > t;
+      b.setAttribute("aria-label", d + " " + MONTHS[view.m] + ": " + c + " of 4 done");
+      b.setAttribute("title", c + " of 4 done");
+      (function (key) { b.addEventListener("click", function () { sel = key; render(); }); })(k);
+      grid.appendChild(b);
+    }
+    var nowM = new Date();
+    $("next").disabled = (view.y === nowM.getFullYear() && view.m === nowM.getMonth()) || (view.y > nowM.getFullYear());
+  }
+
+  function renderMonthHabits() {
+    var t = todayKey();
+    var total = new Date(view.y, view.m + 1, 0).getDate();
+    var elapsed = 0;
+    for (var d = 1; d <= total; d++) { if (view.y + "-" + pad(view.m + 1) + "-" + pad(d) <= t) elapsed++; }
+    var box = $("mh");
+    box.textContent = "";
+    ALL.forEach(function (h) {
+      var n = 0;
+      for (var d = 1; d <= elapsed; d++) {
+        if (isDone(days[view.y + "-" + pad(view.m + 1) + "-" + pad(d)], h.k)) n++;
+      }
+      var row = document.createElement("div"); row.className = "mh";
+      var a = document.createElement("span"); a.textContent = h.t;
+      var c = document.createElement("span"); c.className = "c"; c.textContent = n + " of " + elapsed;
+      var bar = document.createElement("div"); bar.className = "bar";
+      var fill = document.createElement("span"); fill.style.width = (elapsed ? Math.round(n / elapsed * 100) : 0) + "%";
+      bar.appendChild(fill);
+      row.appendChild(a); row.appendChild(c); row.appendChild(bar);
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- build static pieces ---------- */
+  (function build() {
+    var dows = $("dows");
+    ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(function (n) {
+      var s = document.createElement("div"); s.className = "dow"; s.textContent = n; dows.appendChild(s);
+    });
+    var rows = $("rows");
+    HABITS.forEach(function (h) {
+      var b = document.createElement("button");
+      b.className = "row"; b.id = "h-" + h.k; b.type = "button";
+      b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span><span class="label"></span>';
+      b.querySelector(".label").textContent = h.t;
+      b.addEventListener("click", function () {
+        var cur = (days[sel] || {})[h.k] === true;
+        var patch = {}; patch[h.k] = !cur; setDay(sel, patch);
+      });
+      rows.appendChild(b);
+    });
+    $("wakeTime").addEventListener("change", function (e) { setDay(sel, { wake: e.target.value || null }); });
+    $("wakeClear").addEventListener("click", function () { $("wakeTime").value = ""; setDay(sel, { wake: null }); });
+    $("backToday").addEventListener("click", function () {
+      sel = todayKey(); var t = new Date(); view = { y: t.getFullYear(), m: t.getMonth() }; render();
+    });
+    $("prev").addEventListener("click", function () {
+      view = view.m === 0 ? { y: view.y - 1, m: 11 } : { y: view.y, m: view.m - 1 }; renderCal(); renderMonthHabits();
+    });
+    $("next").addEventListener("click", function () {
+      view = view.m === 11 ? { y: view.y + 1, m: 0 } : { y: view.y, m: view.m + 1 }; renderCal(); renderMonthHabits();
+    });
+  })();
+
+  days = lsRead();
+  render();
+
+  /* ---------- connect the account store ---------- */
+  function useDevice(msg) { store = null; setStatus(msg); }
+  var c = window.claude;
+  if (!c || !c.use) { useDevice("Saved on this device only."); return; }
+  Promise.all([c.use("db"), c.use("user")]).then(function (r) {
+    var db = r[0], user = r[1];
+    if (!db || !user) { useDevice("Saved on this device only."); return; }
+    return user.id().then(function (id) {
+      if (!id) { useDevice("Saved on this device only."); return; }
+      var col = db.collection("data/users/" + id);
+      var local = days;
+      store = col;
+      var timer = setTimeout(function () { setStatus("Cannot reach your account yet. Showing the copy on this device.", true); }, 10000);
+      col.onSnapshot(function (snap) {
+        var next = {};
+        snap.docs.forEach(function (d) { next[d.id] = d.data(); });
+        if (!snap.metadata.fromCache) {
+          clearTimeout(timer);
+          // first sync: push any days that only live on this device
+          Object.keys(local).forEach(function (k) {
+            if (!next[k] && count(local[k]) > 0) { next[k] = local[k]; col.doc(k).set(local[k]).catch(function () {}); }
+          });
+          local = {};
+          setStatus("Saved to your account.");
+        }
+        if (snap.metadata.fromCache && snap.empty && Object.keys(days).length) { return; }
+        days = next; lsWrite(); render();
+      }, function () {
+        clearTimeout(timer);
+        setStatus("Cannot read your account. Showing the copy on this device.", true);
+      });
+    });
+  }).catch(function () { useDevice("Saved on this device only."); });
+})();
+</script>
+</body>
+</html>
