@@ -145,15 +145,6 @@ input[type="time"] {
       <button class="link" id="backToday" hidden>Back to today</button>
     </div>
     <div class="rows" id="rows">
-      <div class="row wake" id="wakeRow">
-        <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>
-        <label class="label" for="wakeTime">Woke before 8:00</label>
-        <span class="right">
-          <input type="time" id="wakeTime" step="60">
-          <span class="pill" id="wakePill">Not set</span>
-          <button class="clear" id="wakeClear" hidden aria-label="Clear wake time">Clear</button>
-        </span>
-      </div>
     </div>
     <p class="done-line" id="doneLine"></p>
   </section>
@@ -195,11 +186,12 @@ input[type="time"] {
 (function () {
   var WAKE_LIMIT = "08:00";
   var HABITS = [
+    { k: "wake", t: "Woke before 8:00" },
     { k: "journal", t: "Journaled before laptop" },
-    { k: "meditate", t: "Meditated 10 min before laptop" },
+    { k: "meditate", t: "Meditated 10 min before work" },
     { k: "read", t: "Read 2 pages before bed" }
   ];
-  var ALL = [{ k: "wake", t: "Woke before 8:00" }].concat(HABITS);
+  var ALL = HABITS;
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var LS_KEY = "daily-habits-v1";
@@ -219,7 +211,6 @@ input[type="time"] {
   function todayKey() { return keyOf(new Date()); }
   function isDone(d, k) {
     if (!d) return false;
-    if (k === "wake") return typeof d.wake === "string" && d.wake !== "" && d.wake < WAKE_LIMIT;
     return d[k] === true;
   }
   function count(d) { var n = 0; ALL.forEach(function (h) { if (isDone(d, h.k)) n++; }); return n; }
@@ -279,18 +270,6 @@ input[type="time"] {
     $("backToday").hidden = sel === t;
     var data = days[sel] || {};
 
-    // wake row
-    var wake = typeof data.wake === "string" ? data.wake : "";
-    var inp = $("wakeTime");
-    if (document.activeElement !== inp) inp.value = wake;
-    var ok = isDone(data, "wake");
-    $("wakeRow").classList.toggle("ok", ok);
-    var pill = $("wakePill");
-    pill.className = "pill" + (wake ? (ok ? " ok" : " late") : "");
-    pill.textContent = wake ? (ok ? "Before 8:00" : "After 8:00") : "Not set";
-    $("wakeClear").hidden = !wake;
-
-    // toggles
     HABITS.forEach(function (h) {
       var b = $("h-" + h.k);
       if (b) b.setAttribute("aria-pressed", data[h.k] === true ? "true" : "false");
@@ -408,8 +387,6 @@ input[type="time"] {
       });
       rows.appendChild(b);
     });
-    $("wakeTime").addEventListener("change", function (e) { setDay(sel, { wake: e.target.value || null }); });
-    $("wakeClear").addEventListener("click", function () { $("wakeTime").value = ""; setDay(sel, { wake: null }); });
     $("backToday").addEventListener("click", function () {
       sel = todayKey(); var t = new Date(); var i = Math.max(t.getFullYear() * 12 + t.getMonth(), START_IDX); view = { y: Math.floor(i / 12), m: i % 12 }; render();
     });
